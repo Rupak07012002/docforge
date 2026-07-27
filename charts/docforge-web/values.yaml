@@ -1,0 +1,86 @@
+fullnameOverride: ""
+
+image:
+  repository: ""  # e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/docforge-web
+  tag: ""
+  pullPolicy: IfNotPresent
+  # NOTE: NEXT_PUBLIC_API_URL is baked into this image at build time
+  # (docker build --build-arg NEXT_PUBLIC_API_URL=...), not read from the
+  # pod's runtime environment - Next.js inlines NEXT_PUBLIC_* vars into
+  # the client bundle at `next build`. Pointing this chart's `image.tag`
+  # at a different environment's image (rather than an env var override)
+  # is how the deployed app's API URL actually changes between
+  # environments. See apps/web/Dockerfile.
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  fsGroup: 1001
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  hosts:
+    - host: docforge.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Server-side runtime env (server components / route handlers can read
+# these normally at runtime, unlike NEXT_PUBLIC_* - see image.repository
+# note above). No secrets needed today: the web app only ever talks to
+# docforge-api over HTTP, never directly to the DB/LiteLLM/Langfuse.
+env: {}
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

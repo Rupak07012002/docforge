@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: docforge
+  labels:
+    # Istio sidecar injection for everything in this namespace - see
+    # gitops/manifests/istio-mtls for the mTLS policy that then applies.
+    istio-injection: enabled

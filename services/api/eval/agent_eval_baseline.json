@@ -1,0 +1,9 @@
+{
+  "_comment": "Checked-in baseline for app/evaluation/agent_eval.py's CI gate. Update these numbers deliberately (in the same PR as the change that improved them), not automatically - a silently-ratcheting baseline can't catch regressions.",
+  "drift_f1": 0.85,
+  "faithfulness_separation": 0.5,
+  "max_regression": {
+    "drift_f1": 0.05,
+    "faithfulness_separation": 0.1
+  }
+}

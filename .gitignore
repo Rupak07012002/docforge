@@ -1,0 +1,33 @@
+# Node
+node_modules/
+.pnpm-store/
+.next/
+out/
+.turbo/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+
+# Docker volumes (bind-mounted data if any)
+infra/postgres/data/
+infra/langfuse/data/
+
+# Logs
+*.log

@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars and adjust. Also update the S3 backend bucket
+# name in versions.tf (Terraform doesn't allow variables there).
+
+aws_region         = "us-east-1"
+name               = "docforge-prod"
+cluster_name       = "docforge-prod"
+kubernetes_version = "1.31"
+
+vpc_cidr              = "10.20.0.0/16"
+availability_zones    = ["us-east-1a", "us-east-1b", "us-east-1c"]
+public_subnet_cidrs   = ["10.20.0.0/22", "10.20.4.0/22", "10.20.8.0/22"]
+private_subnet_cidrs  = ["10.20.32.0/20", "10.20.48.0/20", "10.20.64.0/20"]
+database_subnet_cidrs = ["10.20.128.0/24", "10.20.129.0/24", "10.20.130.0/24"]
+single_nat_gateway    = false
+
+cluster_endpoint_public_access = true
+
+rds_instance_class = "db.r6g.large"
+rds_multi_az       = true
+
+redis_node_type = "cache.r6g.large"
+redis_multi_az  = true
+
+environment = "production"

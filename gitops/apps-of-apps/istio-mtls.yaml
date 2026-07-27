@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: istio-mtls
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: docforge
+  source:
+    repoURL: "https://github.com/<org>/docforge.git"
+    targetRevision: main
+    path: gitops/manifests/istio-mtls
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: docforge
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

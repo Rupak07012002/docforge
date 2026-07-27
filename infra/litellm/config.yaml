@@ -1,0 +1,54 @@
+# LiteLLM proxy config: one OpenAI-compatible endpoint in front of Claude
+# Opus 4.8 / Sonnet 5 / Haiku 4.5, aliased by route, plus an embedding model
+# for the ingestion/retrieval pipeline. All app model calls (services/api)
+# go through this proxy rather than talking to providers directly.
+
+model_list:
+  - model_name: reasoning
+    litellm_params:
+      model: anthropic/claude-opus-4-8
+      api_key: os.environ/ANTHROPIC_API_KEY
+    model_info:
+      description: "Heaviest, most capable model — multi-step reasoning, complex synthesis."
+
+  - model_name: draft
+    litellm_params:
+      model: anthropic/claude-sonnet-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+    model_info:
+      description: "Balanced default — general-purpose calls, fast drafts."
+
+  - model_name: classify
+    litellm_params:
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY
+    model_info:
+      description: "Cheapest/fastest — classification, routing, short structured outputs."
+
+  - model_name: embed
+    litellm_params:
+      model: openai/text-embedding-3-small
+      api_key: os.environ/OPENAI_API_KEY
+    model_info:
+      description: "Embeddings for the ingestion and retrieval pipelines."
+
+litellm_settings:
+  drop_params: true
+  num_retries: 2
+  request_timeout: 60
+  # If a route's primary model errors out, retry against the next alias in
+  # its list before failing the request back to the caller.
+  fallbacks:
+    - reasoning: ["draft", "classify"]
+    - draft: ["classify"]
+
+general_settings:
+  # Also the key services/api sends as its client-side api_key (see
+  # LITELLM_API_KEY in .env) — one shared secret, used on both sides.
+  master_key: os.environ/LITELLM_API_KEY
+  # Spend/budget tracking is persisted here, so it survives proxy restarts.
+  database_url: os.environ/DATABASE_URL
+  # Global monthly budget cap across every model/key. Once exceeded, calls
+  # are rejected until the budget window resets.
+  max_budget: 200
+  budget_duration: 30d

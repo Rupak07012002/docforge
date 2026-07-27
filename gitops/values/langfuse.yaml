@@ -1,0 +1,68 @@
+# Overrides for the official langfuse-k8s Helm chart
+# (https://github.com/langfuse/langfuse-k8s). Values below reflect the
+# same env vars docker-compose.yml's langfuse-web/langfuse-worker
+# services set for local dev - check them against the chart's current
+# values.yaml (field names/nesting drift between chart versions) before
+# applying.
+#
+# Postgres: Langfuse gets its OWN database on the SAME RDS instance
+# docforge-api uses (mirrors local dev's infra/postgres/init-multiple-dbs.sh).
+# That database isn't created by Terraform - run once after `terraform
+# apply`:
+#   psql "<rds_endpoint>" -U docforge -c 'CREATE DATABASE langfuse;'
+langfuse:
+  salt:
+    value: "REPLACE_ME_GENERATE_A_SECRET"
+  nextauth:
+    secret:
+      value: "REPLACE_ME_GENERATE_A_SECRET"
+    url: "https://langfuse.docforge.internal"
+  encryptionKey:
+    value: "REPLACE_ME_64_HEX_CHARS"
+
+postgresql:
+  deploy: false  # use external RDS, not the chart's bundled Postgres
+  host: "REPLACE_WITH_TERRAFORM_OUTPUT_rds_endpoint"
+  port: 5432
+  database: langfuse
+  auth:
+    username: docforge
+    existingSecret: docforge-api-secrets  # ExternalSecret-managed; must contain a `password` key mirroring RDS's managed master password
+    secretKeys:
+      userPasswordKey: password
+
+redis:
+  deploy: false  # use external ElastiCache, not the chart's bundled Redis
+  host: "REPLACE_WITH_TERRAFORM_OUTPUT_redis_primary_endpoint"
+  port: 6379
+  tls:
+    enabled: true  # ElastiCache transit_encryption_enabled=true - see modules/elasticache
+
+clickhouse:
+  deploy: true  # in-cluster (AWS has no fully-managed ClickHouse) - persisted via the EBS CSI driver
+  persistence:
+    size: 50Gi
+
+s3:
+  bucket: "REPLACE_WITH_TERRAFORM_OUTPUT_langfuse_s3_bucket"
+  region: us-east-1
+  forcePathStyle: false
+
+serviceAccount:
+  create: true
+  name: langfuse
+  annotations:
+    # From terraform output `langfuse_s3_irsa_role_arn`.
+    eks.amazonaws.com/role-arn: "arn:aws:iam::REPLACE_ACCOUNT_ID:role/docforge-prod-langfuse-s3"
+
+web:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+worker:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi

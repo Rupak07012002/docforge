@@ -1,0 +1,13 @@
+# STRICT mTLS for every workload in the docforge namespace: sidecars
+# reject any plaintext traffic, not just prefer TLS. Combined with the
+# DestinationRule below (ISTIO_MUTUAL) so clients explicitly originate
+# mTLS too, rather than relying only on Istio's implicit "auto mTLS"
+# behavior.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: docforge-strict-mtls
+  namespace: docforge
+spec:
+  mtls:
+    mode: STRICT

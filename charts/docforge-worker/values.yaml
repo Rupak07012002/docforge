@@ -1,0 +1,86 @@
+fullnameOverride: ""
+
+image:
+  repository: ""  # same image as docforge-api - same code/deps, different command below
+  tag: ""
+  pullPolicy: IfNotPresent
+
+command: ["celery"]
+args: ["-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+    # eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/docforge-worker-irsa
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false  # git clone (ingestion) needs to write to a tmpdir
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 1Gi
+
+# Default k8s HPA only sees CPU/memory, which is a rough proxy for Celery
+# queue depth at best - it scales up under sustained load but won't react
+# to a sudden queue backlog with idle CPU (e.g. many tasks blocked on slow
+# LLM calls). KEDA's redis/celery scaler (queue length as the metric) is
+# the natural upgrade path if that gap matters in practice; not pulled in
+# here to avoid adding an operator this repo doesn't otherwise need yet.
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+env:
+  API_ENV: production
+  LITELLM_API_BASE: "http://litellm.docforge.svc.cluster.local:4000"
+  LITELLM_REASONING_MODEL: reasoning
+  LITELLM_DRAFT_MODEL: draft
+  LITELLM_CLASSIFY_MODEL: classify
+  LITELLM_EMBEDDING_MODEL: embed
+  EMBEDDING_DIM: "1536"
+  LANGFUSE_HOST: "http://langfuse-web.docforge.svc.cluster.local:3000"
+
+externalSecrets:
+  enabled: true
+  secretStoreRef:
+    name: docforge-secret-store
+    kind: ClusterSecretStore
+  refreshInterval: 1h
+  # Same underlying secret as docforge-api - worker needs identical
+  # DB/Redis/LiteLLM/Langfuse/webhook credentials.
+  remoteSecretName: docforge/api
+
+livenessProbe:
+  exec:
+    command: ["celery", "-A", "app.worker.celery_app", "inspect", "ping", "-d", "celery@$(HOSTNAME)"]
+  initialDelaySeconds: 30
+  periodSeconds: 60
+  timeoutSeconds: 10
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

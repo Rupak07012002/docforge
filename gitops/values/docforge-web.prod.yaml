@@ -1,0 +1,21 @@
+# Production overrides on top of charts/docforge-web/values.yaml.
+#
+# Remember: NEXT_PUBLIC_API_URL is baked into this image at build time
+# (see apps/web/Dockerfile), so `image.tag` here must point at an image
+# that was built with --build-arg NEXT_PUBLIC_API_URL=https://api.docforge.example.com.
+image:
+  repository: "REPLACE_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/docforge-web"
+  tag: "REPLACE_ME"
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+  hosts:
+    - host: docforge.example.com
+      paths:
+        - path: /
+          pathType: Prefix

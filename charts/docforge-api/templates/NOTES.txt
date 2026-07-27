@@ -1,0 +1,16 @@
+docforge-api deployed as {{ include "docforge-api.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Check rollout status:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "docforge-api.fullname" . }}
+
+{{- if .Values.ingress.enabled }}
+
+Exposed at:
+{{- range .Values.ingress.hosts }}
+  http://{{ .host }}
+{{- end }}
+{{- else }}
+
+Ingress is disabled - reach it in-cluster at:
+  http://{{ include "docforge-api.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+{{- end }}

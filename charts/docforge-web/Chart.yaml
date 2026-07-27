@@ -1,0 +1,6 @@
+apiVersion: v2
+name: docforge-web
+description: docforge Next.js web app
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

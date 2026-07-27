@@ -1,0 +1,15 @@
+docforge-web deployed as {{ include "docforge-web.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Check rollout status:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "docforge-web.fullname" . }}
+
+{{- if .Values.ingress.enabled }}
+
+Visit:
+{{- range .Values.ingress.hosts }}
+  http://{{ .host }}
+{{- end }}
+{{- end }}
+
+Reminder: NEXT_PUBLIC_API_URL is baked into image.tag at build time, not
+read from this release's values - see values.yaml.

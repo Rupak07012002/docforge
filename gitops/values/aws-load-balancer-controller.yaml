@@ -1,0 +1,18 @@
+# Overrides for the upstream aws-load-balancer-controller chart
+# (https://github.com/aws/eks-charts). Fill in from
+# infra/terraform/environments/prod outputs before applying.
+clusterName: docforge-prod
+region: us-east-1
+vpcId: "REPLACE_WITH_TERRAFORM_OUTPUT_vpc_id"
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+  annotations:
+    # From terraform output `aws_lb_controller_irsa_role_arn`.
+    eks.amazonaws.com/role-arn: "arn:aws:iam::REPLACE_ACCOUNT_ID:role/docforge-prod-aws-lb-controller"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: langfuse
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: docforge
+  sources:
+    - repoURL: "https://langfuse.github.io/langfuse-k8s"
+      chart: langfuse
+      targetRevision: "1.2.4"
+      helm:
+        valueFiles:
+          - $values/gitops/values/langfuse.yaml
+    - repoURL: "https://github.com/<org>/docforge.git"
+      targetRevision: main
+      ref: values
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: docforge
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

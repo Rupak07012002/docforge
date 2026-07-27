@@ -1,0 +1,54 @@
+description: >
+  Smoke tests for the eval-gate LLM judge prompt (app/agents/eval_gate.py).
+  Fast, cheap structural checks - the full faithfulness-separation gate
+  lives in app/evaluation/agent_eval.py, run separately in CI against the
+  labeled Langfuse dataset.
+
+prompts:
+  - "n/a - the provider calls run_llm_judge() directly"
+
+providers:
+  - id: python:providers.py:call_judge
+    label: eval-judge
+
+tests:
+  - description: judge output is well-formed JSON with all four fields
+    vars:
+      source_content: "def add(a, b):\n    return a + b"
+      doc_content: "`add` adds two numbers."
+    assert:
+      - type: is-json
+      - type: javascript
+        value: |
+          const o = JSON.parse(output);
+          typeof o.faithfulness === 'number' && typeof o.coverage === 'number' &&
+          typeof o.clarity === 'number' && typeof o.rationale === 'string'
+
+  - description: scores are within the documented 0-1 range
+    vars:
+      source_content: "def sub(a, b):\n    return a - b"
+      doc_content: "`sub` subtracts two numbers."
+    assert:
+      - type: is-json
+      - type: javascript
+        value: |
+          const o = JSON.parse(output);
+          [o.faithfulness, o.coverage, o.clarity].every((v) => v >= 0 && v <= 1)
+
+  - description: a blatantly false claim scores low faithfulness
+    vars:
+      source_content: "def add(a, b):\n    return a + b"
+      doc_content: "`add` deletes the user's account and cannot be undone."
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "JSON.parse(output).faithfulness < 0.5"
+
+  - description: an accurate, well-supported claim scores high faithfulness
+    vars:
+      source_content: "def add(a, b):\n    return a + b"
+      doc_content: "`add` returns the sum of two numbers."
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "JSON.parse(output).faithfulness >= 0.7"

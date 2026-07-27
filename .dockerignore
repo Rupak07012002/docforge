@@ -1,0 +1,14 @@
+# Used when building apps/web/Dockerfile with the repo root as context.
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.turbo/
+**/.turbo/
+.git/
+.env
+.env.*
+services/api/.venv/
+services/api/__pycache__/
+services/api/**/__pycache__/
+*.md

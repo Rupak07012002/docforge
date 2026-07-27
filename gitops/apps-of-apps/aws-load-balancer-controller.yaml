@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: docforge
+  sources:
+    - repoURL: "https://aws.github.io/eks-charts"
+      chart: aws-load-balancer-controller
+      targetRevision: "1.9.2"
+      helm:
+        valueFiles:
+          - $values/gitops/values/aws-load-balancer-controller.yaml
+    - repoURL: "https://github.com/<org>/docforge.git"
+      targetRevision: main
+      ref: values
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

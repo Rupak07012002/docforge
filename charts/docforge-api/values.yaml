@@ -1,0 +1,109 @@
+fullnameOverride: ""
+
+image:
+  repository: ""  # e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/docforge-api
+  tag: ""          # git sha or semver, set per-deploy by CI/Argo CD
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+    # eks.amazonaws.com/role-arn: arn:aws:iam::<account-id>:role/docforge-api-irsa
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false  # git clone (ingestion) needs to write to a tmpdir
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: api.docforge.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Non-secret config, rendered into a ConfigMap and loaded via envFrom.
+# Point litellm/langfuse at in-cluster Services by default (their upstream
+# Helm charts, deployed alongside this one - see gitops/).
+env:
+  API_ENV: production
+  CORS_ORIGINS: '["https://docforge.example.com"]'
+  LITELLM_API_BASE: "http://litellm.docforge.svc.cluster.local:4000"
+  LITELLM_REASONING_MODEL: reasoning
+  LITELLM_DRAFT_MODEL: draft
+  LITELLM_CLASSIFY_MODEL: classify
+  LITELLM_EMBEDDING_MODEL: embed
+  EMBEDDING_DIM: "1536"
+  LANGFUSE_HOST: "http://langfuse-web.docforge.svc.cluster.local:3000"
+
+# Secrets (DATABASE_URL, REDIS_URL, CELERY_BROKER_URL, CELERY_RESULT_BACKEND,
+# GITHUB_TOKEN, GITHUB_WEBHOOK_SECRET, LINEAR_WEBHOOK_SECRET, LITELLM_API_KEY,
+# LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY) are pulled from AWS Secrets
+# Manager via External Secrets Operator - see infra/terraform's
+# external-secrets module for the IRSA role and ClusterSecretStore, and
+# templates/externalsecret.yaml here for how it's consumed.
+externalSecrets:
+  enabled: true
+  secretStoreRef:
+    name: docforge-secret-store
+    kind: ClusterSecretStore
+  refreshInterval: 1h
+  remoteSecretName: docforge/api
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

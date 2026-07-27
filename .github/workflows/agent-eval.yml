@@ -1,0 +1,116 @@
+name: Agent Eval Gate
+
+# Runs promptfoo (fast prompt-shape smoke tests) and the full Langfuse
+# dataset eval (drift-F1 + faithfulness separation, see
+# services/api/app/evaluation/agent_eval.py) against an ephemeral,
+# freshly-seeded copy of Postgres/LiteLLM/Langfuse spun up from this repo's
+# own docker-compose.yml - self-contained, no dependency on persistent
+# shared staging infra. Fails the build if either regresses beyond the
+# margins in services/api/eval/agent_eval_baseline.json.
+#
+# Required repo/org secrets: ANTHROPIC_API_KEY (and OPENAI_API_KEY for the
+# embedding model) - the LiteLLM proxy makes real model calls through
+# these, same as production.
+
+on:
+  pull_request:
+    paths:
+      - "services/api/app/agents/**"
+      - "services/api/app/core/llm.py"
+      - "services/api/app/core/config.py"
+      - "services/api/app/evaluation/agent_eval.py"
+      - "services/api/eval/agent_eval_baseline.json"
+      - "services/api/promptfoo/**"
+      - "services/api/scripts/langfuse_datasets/**"
+      - "services/api/scripts/seed_langfuse_datasets.py"
+      - "infra/litellm/**"
+      - "docker-compose.yml"
+      - ".github/workflows/agent-eval.yml"
+
+concurrency:
+  group: agent-eval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  agent-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      LITELLM_API_BASE: http://localhost:4000
+      LITELLM_API_KEY: ci-litellm-key
+      LANGFUSE_PUBLIC_KEY: pk-lf-docforge-ci
+      LANGFUSE_SECRET_KEY: sk-lf-docforge-ci
+      LANGFUSE_HOST: http://localhost:3001
+      DATABASE_URL: postgresql+psycopg://docforge:docforge@localhost:5432/docforge
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require model provider keys
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY secret is required - the eval gate makes real Claude calls through the LiteLLM proxy."
+            exit 1
+          fi
+
+      - name: Start Postgres, LiteLLM, and Langfuse
+        run: |
+          cp .env.example .env
+          docker compose up -d postgres litellm clickhouse minio langfuse-worker langfuse-web
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LITELLM_API_KEY: ci-litellm-key
+          LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-docforge-ci
+          LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-docforge-ci
+
+      - name: Wait for services to be healthy
+        run: |
+          echo "Waiting for Postgres..."
+          timeout 60 bash -c 'until docker compose exec -T postgres pg_isready -U docforge; do sleep 2; done'
+          echo "Waiting for LiteLLM proxy..."
+          timeout 60 bash -c 'until curl -sf http://localhost:4000/health/liveliness; do sleep 2; done'
+          echo "Waiting for Langfuse..."
+          timeout 180 bash -c 'until curl -sf http://localhost:3001/api/public/health; do sleep 3; done'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      - name: Install Python dependencies
+        working-directory: services/api
+        run: uv sync
+
+      - name: Apply database migrations
+        working-directory: services/api
+        run: uv run alembic upgrade head
+
+      - name: Seed Langfuse eval datasets (~50 examples/agent)
+        working-directory: services/api
+        run: uv run python -m scripts.seed_langfuse_datasets
+
+      - name: Install Node.js (for promptfoo)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run promptfoo prompt-shape smoke tests
+        working-directory: services/api/promptfoo
+        # `uv run` puts the project's venv (installed via `uv sync` above)
+        # on PATH, so promptfoo's python provider subprocess resolves
+        # `python3` to the interpreter with app/* and its deps installed.
+        run: |
+          uv run --project .. npx --yes promptfoo@latest eval -c drift.yaml --no-cache
+          uv run --project .. npx --yes promptfoo@latest eval -c judge.yaml --no-cache
+
+
+      - name: Run agent eval gate (drift-F1 + faithfulness)
+        working-directory: services/api
+        run: uv run python -m app.evaluation.agent_eval
+
+      - name: Tear down infra
+        if: always()
+        run: docker compose down -v

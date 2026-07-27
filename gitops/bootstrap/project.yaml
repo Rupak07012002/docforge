@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: docforge
+  namespace: argocd
+spec:
+  description: docforge - all in-cluster infra add-ons and our three services
+  sourceRepos:
+    - "https://github.com/<org>/docforge.git"          # this repo (charts/, gitops/)
+    - "https://charts.external-secrets.io"
+    - "https://aws.github.io/eks-charts"
+    - "https://istio-release.storage.googleapis.com/charts"
+    - "https://langfuse.github.io/langfuse-k8s"
+    - "https://berriai.github.io/litellm-helm/"
+  destinations:
+    - namespace: "*"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

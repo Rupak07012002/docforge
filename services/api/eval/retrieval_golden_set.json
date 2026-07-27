@@ -1,0 +1,40 @@
+{
+  "description": "Hand-labeled queries against docforge's canonical small eval corpus (app/evaluation/fixture_corpus.py). Each example lists the symbol names and/or doc paths that count as a relevant result for that query.",
+  "examples": [
+    {
+      "query": "calculate order total",
+      "relevant_symbol_names": ["calculate_order_total"],
+      "relevant_doc_paths": []
+    },
+    {
+      "query": "apply discount code",
+      "relevant_symbol_names": ["apply_discount_code"],
+      "relevant_doc_paths": []
+    },
+    {
+      "query": "charge customer",
+      "relevant_symbol_names": ["charge_customer"],
+      "relevant_doc_paths": []
+    },
+    {
+      "query": "refund transaction",
+      "relevant_symbol_names": ["refund_transaction"],
+      "relevant_doc_paths": ["README.md"]
+    },
+    {
+      "query": "list active users",
+      "relevant_symbol_names": ["list_active_users"],
+      "relevant_doc_paths": []
+    },
+    {
+      "query": "deactivate user account",
+      "relevant_symbol_names": ["deactivate_user_account"],
+      "relevant_doc_paths": []
+    },
+    {
+      "query": "install dependencies",
+      "relevant_symbol_names": [],
+      "relevant_doc_paths": ["README.md"]
+    }
+  ]
+}

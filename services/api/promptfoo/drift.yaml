@@ -1,0 +1,73 @@
+description: >
+  Smoke tests for the DriftDetect classifier prompt
+  (app/agents/drift/classifier.py). Fast, cheap structural checks - the
+  full drift-F1 accuracy gate lives in app/evaluation/agent_eval.py,
+  run separately in CI against the labeled Langfuse dataset.
+
+prompts:
+  - "n/a - the provider calls classify_drift() directly"
+
+providers:
+  - id: python:providers.py:call_classify_drift
+    label: drift-classifier
+
+tests:
+  - description: renamed function is flagged as drift
+    vars:
+      source_content: |
+        def charge_customer_v2(amount_cents):
+            """Renamed from charge_customer."""
+      doc_content: "Call `charge_customer(amount_cents)` to charge a customer."
+      doc_path: payments.py
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "JSON.parse(output).verdict === 'major'"
+
+  - description: pure reformatting is not flagged as drift
+    vars:
+      source_content: |
+        def charge_customer(
+            amount_cents,
+        ):
+            """Charges a customer's saved payment method."""
+      doc_content: "Call `charge_customer(amount_cents)` to charge a customer."
+      doc_path: payments.py
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "JSON.parse(output).verdict === 'none'"
+
+  - description: a newly-required parameter is flagged as drift
+    vars:
+      source_content: |
+        def deactivate_user_account(user_id, reason_code):
+            """Now requires a reason_code."""
+      doc_content: "Call `deactivate_user_account(user_id)` to deactivate an account."
+      doc_path: users.py
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "JSON.parse(output).verdict !== 'none'"
+
+  - description: output always includes a numeric confidence in [0, 1]
+    vars:
+      source_content: "def add(a, b):\n    return a + b"
+      doc_content: "`add` adds two numbers."
+      doc_path: math.py
+    assert:
+      - type: is-json
+      - type: javascript
+        value: |
+          const o = JSON.parse(output);
+          typeof o.confidence === 'number' && o.confidence >= 0 && o.confidence <= 1
+
+  - description: verdict is always one of the three allowed values
+    vars:
+      source_content: "def sub(a, b):\n    return a - b"
+      doc_content: "`sub` subtracts two numbers."
+      doc_path: math.py
+    assert:
+      - type: is-json
+      - type: javascript
+        value: "['none', 'minor', 'major'].includes(JSON.parse(output).verdict)"

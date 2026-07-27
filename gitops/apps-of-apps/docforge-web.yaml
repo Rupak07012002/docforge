@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: docforge-web
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: docforge
+  sources:
+    - repoURL: "https://github.com/<org>/docforge.git"
+      targetRevision: main
+      path: charts/docforge-web
+      helm:
+        valueFiles:
+          - $values/gitops/values/docforge-web.prod.yaml
+    - repoURL: "https://github.com/<org>/docforge.git"
+      targetRevision: main
+      ref: values
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: docforge
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,11 @@
+docforge-worker deployed as {{ include "docforge-worker.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Check rollout status:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "docforge-worker.fullname" . }}
+
+Tail logs:
+  kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/name=docforge-worker -f
+
+Check queue health from a running pod:
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "docforge-worker.fullname" . }} -- \
+    celery -A app.worker.celery_app inspect active

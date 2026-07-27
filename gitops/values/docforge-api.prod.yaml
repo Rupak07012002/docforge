@@ -1,0 +1,24 @@
+# Production overrides on top of charts/docforge-api/values.yaml.
+image:
+  repository: "REPLACE_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/docforge-api"
+  tag: "REPLACE_ME"  # set by CI to the built image's git sha; Argo CD Image Updater or a CI commit-and-push can automate this
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::REPLACE_ACCOUNT_ID:role/docforge-prod-api"
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+  hosts:
+    - host: api.docforge.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+
+env:
+  CORS_ORIGINS: '["https://docforge.example.com"]'

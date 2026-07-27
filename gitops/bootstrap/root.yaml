@@ -1,0 +1,33 @@
+# The one thing you apply by hand to bootstrap everything else:
+#   kubectl apply -f gitops/bootstrap/project.yaml
+#   kubectl apply -f gitops/bootstrap/root.yaml
+#
+# From here, Argo CD takes over: this Application recursively watches
+# gitops/apps-of-apps/ for more Application manifests (each managing one
+# infra add-on or one of our three services) and keeps them all in sync
+# with this repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: docforge-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: docforge
+  source:
+    repoURL: "https://github.com/<org>/docforge.git"
+    targetRevision: main
+    path: gitops/apps-of-apps
+    directory:
+      recurse: true
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true

@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: istiod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: docforge
+  source:
+    repoURL: "https://istio-release.storage.googleapis.com/charts"
+    chart: istiod
+    targetRevision: "1.23.2"
+    helm:
+      valueFiles: []
+      values: |
+        global:
+          # Only used for east-west (pod-to-pod) mTLS here - north-south
+          # ingress stays on the AWS Load Balancer Controller + regular
+          # k8s Ingress, not an Istio Gateway.
+          proxy:
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+        pilot:
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+        meshConfig:
+          # Cluster-wide default; gitops/manifests/istio-mtls also sets an
+          # explicit STRICT PeerAuthentication for the docforge namespace
+          # so intent is visible in one place, not just inherited from
+          # mesh defaults.
+          defaultConfig:
+            proxyMetadata: {}
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: istio-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

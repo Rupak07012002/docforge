@@ -1,0 +1,60 @@
+[project]
+name = "docforge-api"
+version = "0.1.0"
+description = "docforge FastAPI service"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.6",
+    "uvicorn[standard]>=0.34.0",
+    "pydantic-settings>=2.7.1",
+    "langfuse>=2.57.0,<3.0.0",
+    "redis>=5.2.1",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "psycopg[binary,pool]>=3.2.3",
+    "pgvector>=0.3.6",
+    "celery[redis]>=5.4.0",
+    "tree-sitter>=0.23.2",
+    "tree-sitter-language-pack>=0.2.0",
+    "litellm>=1.56.0",
+    "langgraph>=0.2.60",
+    "langgraph-checkpoint-postgres>=2.0.13",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8.6",
+    "pyright>=1.1.391",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.25.1",
+    "httpx>=0.28.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
+ignore = []
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.pyright]
+include = ["app", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

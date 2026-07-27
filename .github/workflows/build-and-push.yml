@@ -1,0 +1,87 @@
+name: Build and Push Images
+
+# Builds docforge-api (also used by the worker Deployment - same image,
+# different command) and docforge-web, tags each with the commit sha, and
+# pushes to ECR. Doesn't update charts/gitops values files automatically -
+# bump image.tag in gitops/values/docforge-{api,worker,web}.prod.yaml by
+# hand (or wire up Argo CD Image Updater for that last mile) and let Argo
+# CD's auto-sync pick it up.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/api/**"
+      - "apps/web/**"
+      - ".github/workflows/build-and-push.yml"
+
+concurrency:
+  group: build-and-push-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REGISTRY: REPLACE_ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com
+
+jobs:
+  build-api:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # OIDC federation to AWS, no static keys
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::REPLACE_ACCOUNT_ID:role/github-actions-ecr-push
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push docforge-api
+        uses: docker/build-push-action@v6
+        with:
+          context: services/api
+          push: true
+          tags: |
+            ${{ env.ECR_REGISTRY }}/docforge-api:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/docforge-api:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  build-web:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::REPLACE_ACCOUNT_ID:role/github-actions-ecr-push
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push docforge-web
+        uses: docker/build-push-action@v6
+        with:
+          # Monorepo - build context must be the repo root, see apps/web/Dockerfile.
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.docforge.example.com
+          tags: |
+            ${{ env.ECR_REGISTRY }}/docforge-web:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/docforge-web:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

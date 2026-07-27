@@ -1,0 +1,6 @@
+apiVersion: v2
+name: docforge-api
+description: docforge FastAPI service (ingestion/retrieval/agents API)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
